@@ -1,0 +1,19 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>body{background:#0b0f16;color:#9fe;font:12px monospace;white-space:pre-wrap;padding:12px}</style></head>
+<body id="o">running…</body>
+<script type="module">
+const out = document.getElementById('o');
+try {
+  const { buildGeometry } = await import('./src/geom.js');
+  const { FXRenderer } = await import('./src/render.js');
+  const { forgeBody } = await import('./src/preset.js');
+  const g = buildGeometry(forgeBody('次元斩击'));
+  const r = new FXRenderer(128, 128);
+  const res = r.renderAll(g, { afterimage: false, glitch: false, impact: false, flare: false, fire: null });
+  const cov = res.coverage ? res.coverage.slice(0, 40).join(',') : 'n/a';
+  out.textContent = 'OK frames=' + res.canvases.length + '\nkind=' + g.kind + '\ncov=' + cov + '\nms=' + res.ms;
+} catch (e) {
+  out.textContent = 'ERR: ' + e.message + '\n\n' + (e.stack || '');
+}
+</script>
+</body></html>

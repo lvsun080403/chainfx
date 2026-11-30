@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>dbg</title>
+<style>body{background:#0b0f16;color:#cfe;font:12px/1.5 monospace;padding:10px;white-space:pre}</style></head>
+<body><pre id="o">…</pre>
+<script type="module">
+import { buildGeometry } from './src/geom.js';
+import { FXRenderer } from './src/render.js';
+import { forgeBody } from './src/preset.js';
+import { hash2 } from './src/util.js';
+
+const geom = buildGeometry(forgeBody('次元斩击'));
+const r = new FXRenderer(128, 128);
+const res = r.renderAll(geom, { front: 'front' });
+const ctx = res.canvases[0].getContext('2d');
+const d = ctx.getImageData(20, 16, 12, 12).data;
+
+const lines = [];
+lines.push('impact=' + res.impactFrame + ' frames=' + res.canvases.length);
+const P0 = 0 / (res.canvases.length - 1);
+const c = Math.min(1, P0 / 0.20);
+lines.push('P=' + P0.toFixed(4) + ' c=' + c.toFixed(4)
+  + ' beat=' + (0.35 + 0.65 * Math.pow(Math.abs(Math.sin(c * 9.42)), 3)).toFixed(4)
+  + ' v=' + ((0.45 + 0.55 * c) * (0.35 + 0.65 * Math.pow(Math.abs(Math.sin(c * 9.42)), 3))).toFixed(4)
+  + ' jit=' + ((hash2(0, 3, 17) - 0.5) * 1.0).toFixed(3));
+for (let y = 0; y < 12; y++) {
+  let row = '';
+  for (let x = 0; x < 12; x++) {
+    const o = (y * 12 + x) * 4;
+    const r0 = d[o], g0 = d[o + 1], b0 = d[o + 2], a0 = d[o + 3];
+    row += a0 > 0 ? `${r0.toString(16).padStart(2, '0')}${g0.toString(16).padStart(2, '0')}${b0.toString(16).padStart(2, '0')} ` : '...... ';
+  }
+  lines.push((16 + y).toString().padStart(3) + ' ' + row);
+}
+// 也把 coverage / 每帧亮像素数打出来
+lines.push('cov=' + res.coverage.slice(0, 12).join(','));
+document.getElementById('o').textContent = lines.join('\n');
+</script>
+</body></html>

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>frames</title>
+<style>
+  html,body { margin:0; padding:0; background:#000; }
+  canvas { display:block; image-rendering:pixelated; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script type="module">
+import { buildGeometry } from './src/geom.js';
+import { FXRenderer } from './src/render.js';
+import { forgeBody } from './src/preset.js';
+
+const q = new URLSearchParams(location.search);
+const mode = q.get('mode') || 'front';           // front | legacy
+const el = q.get('el') || '';                    // fire | frost | thunder | void | ''
+const mods = { front: mode };
+if (el) mods[el] = true;
+if (q.get('chain')) for (const t of q.get('chain').split(',')) mods[t] = true;
+if (q.get('charge')) mods.charge = q.get('charge');   // 'none' = 蓄力段纯黑
+
+const geom = buildGeometry(forgeBody(q.get('prompt') || '次元斩击'));
+const r = new FXRenderer(128, 128);
+const res = r.renderAll(geom, mods);
+
+const COLS = 8, ROWS = 5, CELL = 128, GAP = 2;
+const c = document.getElementById('c');
+c.width = COLS * CELL + (COLS - 1) * GAP;
+c.height = ROWS * CELL + (ROWS - 1) * GAP;
+const g = c.getContext('2d');
+g.imageSmoothingEnabled = false;
+g.fillStyle = '#000';
+g.fillRect(0, 0, c.width, c.height);
+for (let i = 0; i < res.canvases.length; i++) {
+  const cx = (i % COLS) * (CELL + GAP);
+  const cy = Math.floor(i / COLS) * (CELL + GAP);
+  g.drawImage(res.canvases[i], cx, cy);
+}
+document.title = `frames ${mode} ${res.canvases.length} ${res.ms.toFixed(1)}ms imp${res.impactFrame}`;
+</script>
+</body>
+</html>

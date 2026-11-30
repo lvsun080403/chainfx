@@ -1,0 +1,18 @@
+# 运行时产物
+__pycache__/
+*.pyc
+*.log
+
+# 导出的资产（不想误提交时保留这一行）
+# exports/
+
+# 编辑器与系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 临时调试
+*.tmp
+*.bak

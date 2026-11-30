@@ -1,0 +1,75 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>帧序列预览 · 40f @ 26fps</title>
+<style>
+  html,body{margin:0;background:#05070c;color:#c8d8ee;font:12px/1.6 ui-monospace,Consolas,monospace}
+  h2{font-size:12px;letter-spacing:.14em;color:#7fe3ff;margin:18px 22px 8px;font-weight:600}
+  .row{margin:0 22px 6px;overflow-x:auto}
+  canvas{width:2304px;image-rendering:pixelated;display:block;border:1px solid #17243a;border-radius:6px}
+  .meta{margin:0 22px 22px;color:#5c7391}
+</style>
+</head>
+<body>
+<h2>DRY · 原始主体（无特性）</h2>
+<div class="row"><canvas id="a" width="2304" height="128"></canvas></div>
+<div class="meta" id="ma">—</div>
+
+<h2>LIVE · +4 特性 + 火元素（3-TIER）</h2>
+<div class="row"><canvas id="b" width="2304" height="128"></canvas></div>
+<div class="meta" id="mb">—</div>
+
+<h2>图层拆解 · 只保留 lens 裂口层（第 25 帧）</h2>
+<div class="row"><canvas id="d" width="128" height="128"></canvas></div>
+<div class="meta" id="md">—</div>
+
+<script type="module">
+import { buildGeometry, FRAMES, FPS } from './src/geom.js';
+import { FXRenderer } from './src/render.js';
+import { forgeBody } from './src/preset.js';
+
+const body = forgeBody('次元斩击');
+const geom = buildGeometry(body);
+const r = new FXRenderer(128, 128);
+
+function strip(id, mods) {
+  const { canvases, ms, impactFrame } = r.renderAll(geom, mods);
+  const c = document.getElementById(id);
+  c.width = canvases.length * 128;
+  c.height = 128;
+  const x = c.getContext('2d');
+  x.imageSmoothingEnabled = false;
+  canvases.forEach((cv, i) => x.drawImage(cv, i * 128, 0));
+  return { ms, impactFrame, n: canvases.length };
+}
+
+const a = strip('a', { afterimage: false, glitch: false, impact: false, flare: false, fire: null });
+const b = strip('b', { afterimage: true, glitch: true, impact: true, flare: true, fire: true });
+
+document.getElementById('ma').textContent =
+  `${a.n} 帧 · ${FPS}fps · 渲染 ${a.ms.toFixed(1)}ms · impact frame #${a.impactFrame}`;
+document.getElementById('mb').textContent =
+  `${b.n} 帧 · ${FPS}fps · 渲染 ${b.ms.toFixed(1)}ms · impact frame #${b.impactFrame}`;
+
+// 诊断：去掉 arc 组，只看 lens 两条弧能不能闭合成梭形
+const noArc = {
+  ...geom,
+  frames: geom.frames.map(f => ({ ...f, strokes: f.strokes.filter(s => s.group !== 'arc') })),
+};
+const rd = new FXRenderer(128, 128);
+const only = rd.renderAll(noArc, { afterimage: false, glitch: false, impact: false, flare: false, fire: null });
+const dc = document.getElementById('d');
+const dx = dc.getContext('2d');
+dx.imageSmoothingEnabled = false;
+dx.drawImage(only.canvases[11], 0, 0);
+const im = new Image();
+im.src = only.canvases[25].toDataURL();
+im.style.cssText = 'width:384px;height:384px;image-rendering:pixelated;border:1px solid #1b2a3f';
+dc.replaceWith(im);
+document.getElementById('md').textContent =
+  `frame12 strokes=${JSON.stringify(noArc.frames[25].strokes.map(s => [s.group, +s.p.toFixed(2), +s.w, s.pts.length]))} ` +
+  `cov=${only.coverage[25]} ms=${only.ms.toFixed(1)}`;
+</script>
+</body>
+</html>

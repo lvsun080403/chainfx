@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>前半段 A/B · legacy vs front</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin:0; padding:16px 18px 30px; background:#08090f; color:#c9d4e6;
+         font:13px/1.6 ui-monospace, "Cascadia Mono", Consolas, monospace; }
+  h1 { font-size:15px; letter-spacing:.08em; margin:0 0 4px; color:#e8eefc; }
+  h2 { font-size:11px; letter-spacing:.14em; margin:14px 0 6px; color:#6f7f9c;
+       text-transform:uppercase; font-weight:600; }
+  .row { display:flex; gap:1px; padding-bottom:4px; }
+  canvas { image-rendering:pixelated; background:#000; display:block; }
+  .cap { font-size:11px; color:#5d6b85; letter-spacing:0; text-transform:none; }
+  b.front { color:#ffd166; } b.legacy { color:#7dd3fc; }
+  .note { color:#8fa3c4; max-width:1180px; font-size:12px; }
+</style>
+</head>
+<body>
+<h1>前半段 A/B · 次元斩击</h1>
+<div class="note">
+  上：<b class="legacy">legacy</b> 旧节奏（0.10→0.50 匀速扫出，前摇只有一颗长大的点）　
+  下：<b class="front">front</b> 新节奏（8 帧黑场 + 起笔火星 → 10% 引而不发 → 5 帧劈完 90% + 白热核/尾焰/气流线/整幅位移/命中白闪）
+</div>
+<div id="out"></div>
+
+<script type="module">
+import { buildGeometry, FRAMES, FPS } from './src/geom.js';
+import { FXRenderer } from './src/render.js';
+import { forgeBody } from './src/preset.js';
+
+const body = forgeBody('次元斩击');
+const geom = buildGeometry(body);
+const r = new FXRenderer(128, 128);
+const LEG = r.renderAll(geom, { front: 'legacy' });
+const NEW = r.renderAll(geom, { front: 'front' });
+const out = document.getElementById('out');
+
+function zoom(title, res, from, to, px = 300) {
+  const h2 = document.createElement('h2');
+  h2.innerHTML = title;
+  out.appendChild(h2);
+  const row = document.createElement('div');
+  row.className = 'row';
+  for (let i = from; i <= to; i++) {
+    const c = document.createElement('canvas');
+    c.width = px; c.height = px;
+    const g = c.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    g.drawImage(res.canvases[i], 0, 0, px, px);
+    g.fillStyle = '#39456a'; g.font = '12px monospace';
+    g.fillText(String(i), 4, 13);
+    row.appendChild(c);
+  }
+  out.appendChild(row);
+}
+
+function grid(title, res, sc = 1) {
+  const h2 = document.createElement('h2');
+  h2.innerHTML = `${title} <span class="cap">· 40 帧 26fps · 渲染 ${res.ms.toFixed(1)}ms · impact #${res.impactFrame}</span>`;
+  out.appendChild(h2);
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.style.flexWrap = 'wrap';
+  const cell = 128 * sc;
+  for (let i = 0; i < 40; i++) {
+    const c = document.createElement('canvas');
+    c.width = cell; c.height = cell;
+    const g = c.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    g.drawImage(res.canvases[i], 0, 0, cell, cell);
+    g.fillStyle = '#2b3550'; g.font = '11px monospace';
+    g.fillText(String(i), 3, 12);
+    row.appendChild(c);
+  }
+  out.appendChild(row);
+}
+
+zoom('<b class="front">front</b> · 蓄力 0–9（4×）', NEW, 0, 9, 340);
+zoom('<b class="front">front</b> · 起手 + 爆发 8–15（4×）', NEW, 8, 15, 300);
+zoom('<b class="front">front</b> · 劈完 + 命中 16–23（4×）', NEW, 16, 23, 300);
+zoom('<b class="legacy">legacy</b> · 对照 8–23（2.5×）', LEG, 8, 23, 150);
+grid('<b class="legacy">legacy</b> 全 40 帧', LEG, 0.9);
+grid('<b class="front">front</b> 全 40 帧', NEW, 0.9);
+
+document.title = `probe OK ${FRAMES}f@${FPS} leg=${LEG.ms.toFixed(1)} new=${NEW.ms.toFixed(1)} impL=${LEG.impactFrame} impN=${NEW.impactFrame}`;
+</script>
+</body>
+</html>

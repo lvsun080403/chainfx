@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>fx</title>
+<style>body{background:#0b0f16;color:#cfe;font:12px/1.6 monospace;padding:12px}
+.row{display:flex;gap:8px;margin-bottom:10px;align-items:flex-start}
+.cell{text-align:center;font-size:11px;color:#8ab}
+canvas{width:192px;height:192px;image-rendering:pixelated;border:1px solid #223;display:block}</style></head>
+<body><div id="o"></div>
+<script type="module">
+import { buildGeometry } from './src/geom.js';
+import { FXRenderer } from './src/render.js';
+import { forgeBody } from './src/preset.js';
+
+const geom = buildGeometry(forgeBody('次元斩击'));
+const r = new FXRenderer(128, 128);
+
+const variants = [
+  ['none', []],
+  ['afterimage', ['afterimage']],
+  ['glitch', ['glitch']],
+  ['impact', ['impact']],
+  ['flare', ['flare']],
+  ['all', ['afterimage', 'glitch', 'impact', 'flare']],
+];
+
+const base = (chain) => ({
+  chain,
+  afterimage: chain.includes('afterimage'),
+  glitch: chain.includes('glitch'),
+  impact: chain.includes('impact'),
+  flare: chain.includes('flare'),
+  fire: null,
+});
+
+const out = document.getElementById('o');
+const res = {};
+for (const [name, chain] of variants) {
+  const v = r.renderAll(geom, base(chain));
+  res[name] = v;
+}
+
+const px = (v, f) => v.canvases[f].getContext('2d').getImageData(0, 0, 128, 128).data;
+
+// 用 none 当基准，统计每一档在 40 帧里改了多少像素
+const report = [];
+for (const [name] of variants) {
+  if (name === 'none') continue;
+  let d = 0;
+  for (let f = 0; f < 40; f++) {
+    const A = px(res.none, f), B = px(res[name], f);
+    for (let i = 0; i < A.length; i += 4) if (A[i] !== B[i] || A[i + 1] !== B[i + 1]) d++;
+  }
+  report.push(`${name.padEnd(11)} 相对 none 改动像素: ${d}`);
+}
+document.getElementById('o').textContent = report.join('\n');
+
+for (const f of [12, 18, 20]) {
+  const row = document.createElement('div');
+  row.className = 'row';
+  for (const [name] of variants) {
+    const cell = document.createElement('div');
+    cell.className = 'cell';
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 128;
+    c.getContext('2d').drawImage(res[name].canvases[f], 0, 0);
+    cell.appendChild(c);
+    cell.appendChild(document.createTextNode(`${name} · f${f}`));
+    row.appendChild(cell);
+  }
+  document.body.appendChild(row);
+}
+</script>
+</body></html>

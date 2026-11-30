@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>order</title>
+<style>body{background:#0b0f16;color:#cfe;font:12px/1.6 monospace;padding:12px;white-space:pre}</style></head>
+<body><pre id="o">…</pre>
+<script type="module">
+import { buildGeometry } from './src/geom.js';
+import { FXRenderer } from './src/render.js';
+import { forgeBody } from './src/preset.js';
+
+const body = forgeBody('次元斩击');
+const geom = buildGeometry(body);
+const r = new FXRenderer(128, 128);
+
+const A = ['afterimage', 'glitch', 'impact'];
+const B = ['impact', 'glitch', 'afterimage'];
+
+const run = (chain) => {
+  const mods = {
+    chain,
+    afterimage: chain.includes('afterimage'),
+    glitch: chain.includes('glitch'),
+    impact: chain.includes('impact'),
+    flare: chain.includes('flare'),
+    fire: null,
+  };
+  const v = r.renderAll(geom, mods);
+  // 逐帧取像素指纹
+  const sums = v.canvases.map(c => {
+    const d = c.getContext('2d').getImageData(0, 0, 128, 128).data;
+    let s = 0;
+    for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2];
+    return s;
+  });
+  return { v, sums };
+};
+
+const a = run(A);
+const b = run(B);
+
+let diffPx = 0;
+for (let f = 0; f < 40; f++) {
+  const da = a.v.canvases[f].getContext('2d').getImageData(0, 0, 128, 128).data;
+  const db = b.v.canvases[f].getContext('2d').getImageData(0, 0, 128, 128).data;
+  for (let i = 0; i < da.length; i += 4) {
+    if (da[i] !== db[i] || da[i + 1] !== db[i + 1] || da[i + 2] !== db[i + 2]) diffPx++;
+  }
+}
+
+const lines = [];
+lines.push(`A = ${A.join(' → ')}`);
+lines.push(`B = ${B.join(' → ')}`);
+lines.push(`diff pixels (40 帧合计, 每帧 16384px): ${diffPx}`);
+lines.push(`A 逐帧亮度: ${a.sums.map(s => Math.round(s / 16384 / 3)).join(' ')}`);
+lines.push(`B 逐帧亮度: ${b.sums.map(s => Math.round(s / 16384 / 3)).join(' ')}`);
+lines.push(`A impactFrame=${a.v.impactFrame} ms=${a.v.ms.toFixed(1)}`);
+lines.push(`B impactFrame=${b.v.impactFrame} ms=${b.v.ms.toFixed(1)}`);
+document.getElementById('o').textContent = lines.join('\n');
+
+const grid = document.createElement('div');
+grid.style.cssText = 'display:flex;gap:8px;margin-top:10px';
+for (const f of [12, 20, 30]) {
+  for (const run1 of [a, b]) {
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 128;
+    c.style.cssText = 'width:256px;height:256px;image-rendering:pixelated;border:1px solid #223';
+    c.getContext('2d').drawImage(run1.v.canvases[f], 0, 0);
+    grid.appendChild(c);
+  }
+}
+document.body.appendChild(grid);
+</script>
+</body></html>

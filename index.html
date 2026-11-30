@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>音画连线引擎 · 元素 → 特性 → 主体</title>
+<meta name="description" content="三层音画连线引擎复刻：一句话生成像素技能主体，再挂载可复用音画特性节点，干声不变、实时烘焙。">
+<link rel="stylesheet" href="./assets/styles.css">
+</head>
+<body>
+<div class="bg">
+  <div class="orb orb-a"></div>
+  <div class="orb orb-b"></div>
+  <div class="orb orb-c"></div>
+  <div class="grid-lines"></div>
+  <div class="vignette"></div>
+</div>
+
+<div class="stage">
+
+  <header class="topline">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 14 14" aria-hidden="true">
+        <rect x="1.5" y="1.5" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.2"/>
+        <rect x="5" y="5" width="4" height="4" fill="currentColor"/>
+      </svg>
+      <span class="brand-name">音画连线引擎</span>
+      <span class="brand-tag">REPLICA · v1.0</span>
+    </div>
+    <nav class="steps" id="steps" aria-label="工作阶段">
+      <button class="step is-active" data-step="1"><i>CUE 01</i> 物理内核锻造</button>
+      <button class="step" data-step="2"><i>CUE 02</i> 可复用特性节点</button>
+      <button class="step" data-step="3"><i>CUE 03</i> 自由连线合成</button>
+    </nav>
+    <div class="top-actions">
+      <button class="ghost" id="btn-export" title="导出精灵图 / GIF / WAV">
+        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1v6m0 0 2.4-2.4M6 7 3.6 4.6M1.5 8.5v2h9v-2"/></svg>
+        导出
+      </button>
+      <button class="ghost" id="btn-reset" title="清空所有连线，回到干声基准">
+        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M10.4 6a4.4 4.4 0 1 1-1.3-3.1M10.5 1.6v3.5H7"/></svg>
+        重置
+      </button>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div>
+      <h1 id="headline">一句指令生成像素技能主体</h1>
+      <p id="subhead">自动构建纯物理几何场 + 独立主体干声骨架</p>
+    </div>
+    <div class="hero-meta">
+      <div class="kicker" id="kicker">CUE 01 · 物理内核锻造</div>
+      <div><b>128<small>px</small></b> 画布</div>
+      <div><b>40<small>f</small></b> 帧数</div>
+      <div><b>26<small>fps</small></b> 帧率</div>
+    </div>
+  </section>
+
+  <section class="composer" id="composer">
+    <div class="composer-tabs">
+      <button class="tab is-active" data-tab="body">
+        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 1.5h9v9h-9z"/><path d="M1.5 4.5h9M4.5 1.5v9"/></svg>
+        主体锻造
+      </button>
+      <button class="tab" data-tab="trait">
+        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.4 7.7 4.3 10.6 6 7.7 7.7 6 10.6 4.3 7.7 1.4 6 4.3 4.3z"/></svg>
+        特性锻造
+      </button>
+      <span class="composer-meta" id="composerMeta">物理内核 + 声学骨架</span>
+    </div>
+    <div class="composer-input">
+      <span class="input-spark" id="inputSpark"></span>
+      <input id="prompt" value="次元斩击" autocomplete="off" spellcheck="false" aria-label="技能描述">
+      <button class="primary" id="btn-forge">
+        <span id="forgeLabel">生成主体</span>
+        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 6h8m0 0L6.6 3.1M9.5 6 6.6 8.9"/></svg>
+      </button>
+    </div>
+    <div class="scanline" id="scanline"></div>
+    <div class="token-row" id="tokenRow" aria-live="polite"></div>
+  </section>
+
+  <main class="graph" id="graph">
+    <svg class="wires" id="wires" aria-hidden="true"></svg>
+
+    <section class="col col-element">
+      <div class="col-head"><span class="ico">01</span> 元素原子群 · Element</div>
+      <div class="col-body" id="elements"></div>
+      <div class="col-foot">原子 / 材质 / 声学层 · 可注入</div>
+    </section>
+
+    <section class="col col-trait">
+      <div class="col-head"><span class="ico">02</span> 特性层 · Traits</div>
+      <div class="col-body" id="traits"></div>
+      <div class="col-foot">后处理 + 音效叠加层 · 可复用</div>
+    </section>
+
+    <section class="col col-body-col">
+      <div class="col-head"><span class="ico">03</span> 特效主体 · Effect Body</div>
+      <div class="body-card" id="bodyCard"></div>
+    </section>
+  </main>
+
+  <footer class="statusbar">
+    <div class="status-pill" id="statusPill"><span class="k">STATUS</span> 等待锻造物理主体</div>
+    <div class="cache-pill" id="cachePill">cache · 0 / 0 节点命中</div>
+  </footer>
+</div>
+
+<div class="modal" id="modal" hidden>
+  <div class="modal-card">
+    <header>
+      <h2>导出烘焙产物</h2>
+      <button class="x" id="modalClose" aria-label="关闭">
+        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.4 2.4 9.6 9.6M9.6 2.4 2.4 9.6"/></svg>
+      </button>
+    </header>
+    <p class="modal-sub">同一份运行时求值结果，四种交付格式。ESC 关闭。</p>
+    <div class="export-grid">
+      <button class="export-item" data-export="sheet">
+        <span class="ei-ico">PNG</span><b>精灵图条带</b>
+        <small data-bind="sheet">横向 40 帧 · 128×128 / 帧</small>
+      </button>
+      <button class="export-item" data-export="gif">
+        <span class="ei-ico">GIF</span><b>循环动图</b>
+        <small data-bind="gif">40 帧 · 38ms · 26fps 无限循环</small>
+      </button>
+      <button class="export-item" data-export="wav">
+        <span class="ei-ico">WAV</span><b>混音音频</b>
+        <small>44.1kHz · 16bit · 干声 + 湿声</small>
+      </button>
+      <button class="export-item" data-export="json">
+        <span class="ei-ico">JSN</span><b>节点图 JSON</b>
+        <small>body / elements / traits / edges</small>
+      </button>
+    </div>
+    <footer class="modal-foot" id="exportFoot">—</footer>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script type="module" src="./src/main.js"></script>
+<script>
+/* 交互自测（开发期）：?qa=rope|snip|cut|elrope 用合成指针事件真去抓绳/剪绳/甩空，
+   跑完把结果写到左下角，方便截图核对。 */
+const QA_MODE = new URLSearchParams(location.search).get('qa');
+if (QA_MODE === 'wires') {
+  setTimeout(() => {
+    const box = document.createElement('div');
+    box.style.cssText = 'position:fixed;left:8px;top:8px;z-index:9999;background:#000;color:#0f0;'
+      + 'font:11px/1.5 monospace;padding:6px 8px;white-space:pre';
+    const out = [];
+    window.__wires.links.forEach((l, k) => {
+      out.push(`${k.padEnd(12)} ${Math.round(l.a.x)},${Math.round(l.a.y)} → ${Math.round(l.b.x)},${Math.round(l.b.y)}`);
+    });
+    document.querySelectorAll('.tr-card').forEach(c => {
+      const r = c.getBoundingClientRect();
+      const ei = c.querySelector('[data-port="element_in"]').getBoundingClientRect();
+      out.push(`card ${c.dataset.trait} x=${Math.round(r.left)} y=${Math.round(r.top)} | element_in ${Math.round(ei.left)},${Math.round(ei.top)}`);
+    });
+    box.textContent = out.join('\n');
+    document.body.appendChild(box);
+  }, 700);
+} else if (QA_MODE) {
+  const fire = (type, x, y, target) => target.dispatchEvent(new PointerEvent(type, {
+    clientX: x, clientY: y, bubbles: true, cancelable: true, pointerId: 1, isPrimary: true,
+  }));
+  const pointOn = (path, t) => {
+    const p = path.getPointAtLength(path.getTotalLength() * t);
+    const r = path.ownerSVGElement.getBoundingClientRect();
+    return { x: r.left + p.x, y: r.top + p.y };
+  };
+  const chainNow = () => [...document.querySelectorAll('#chips .chip')]
+    .map(c => c.textContent.replace(/\s+/g, ' ').trim()).join(' | ');
+
+  setTimeout(() => {
+    const out = document.createElement('div');
+    out.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:9999;background:#000;color:#0f0;'
+      + 'font:11px/1.5 monospace;padding:6px 8px;max-width:560px;white-space:pre';
+    document.body.appendChild(out);
+
+    const wire = k => document.querySelector(`.wire-hit[data-key="${k}"]`);
+    const card = t => document.querySelector(`.tr-card[data-trait="${t}"]`);
+    const log = [];
+
+    if (QA_MODE === 'cuthead') {
+      document.querySelector('.tr-card[data-trait="afterimage"] .tr-cut')
+        .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      log.push('点链首 afterimage 的 × → 只掉这一节');
+    } else if (QA_MODE === 'cutmid') {
+      document.querySelector('.tr-card[data-trait="glitch"] .tr-cut')
+        .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      log.push('点中间 glitch 的 × → 只掉这一节，AF/IF 保留');
+    } else if (QA_MODE === 'xport') {
+      // 跨区域：从元素列的实心端口拖到特性列的卡片上（松手点故意落在绳子上）
+      const port = document.querySelector('.el-card[data-el="fire"] .port.out');
+      const r = port.getBoundingClientRect();
+      const c = card('glitch').getBoundingClientRect();
+      const x = r.left + r.width / 2, y = r.top + r.height / 2;
+      fire('pointerdown', x, y, port);
+      fire('pointermove', (x + c.left + 60) / 2, (y + c.top + 40) / 2, window);
+      fire('pointermove', c.left + 60, c.top + 40, window);
+      fire('pointerup', c.left + 60, c.top + 40, window);
+      log.push('拖 火元素实心端口 → glitch 卡（跨列）→ 应注入并推到链首');
+    } else if (QA_MODE === 'unlink') {
+      // 已连接的输入端口再点一下 = 断开
+      const p = document.querySelector('.tr-card[data-trait="glitch"] .port.in[data-port="chain_in"]');
+      p.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      log.push('点 glitch 的已连接 chain_in → 应断开');
+    } else if (QA_MODE === 'hold') {
+      // 只按下 + 拖到中途，不松手 —— 拍照时能看到"正被抓着的那根绳"与高亮的落点
+      const w = wire('t:glitch');
+      const p = pointOn(w, 0.5);
+      const c = card('impact').getBoundingClientRect();
+      fire('pointerdown', p.x, p.y, w);
+      fire('pointermove', p.x + 30, p.y - 10, window);
+      fire('pointermove', c.left + 70, c.top + 40, window);
+      log.push('按住 t:glitch 拖到 impact 卡（未松手）');
+    } else if (QA_MODE === 'snip') {
+      const w = wire('t:glitch');
+      const p = pointOn(w, 0.5);
+      fire('pointerdown', p.x, p.y, w);
+      fire('pointerup', p.x, p.y, window);
+      log.push('单击 t:glitch 中段 → 应剪断');
+    } else if (QA_MODE === 'cut') {
+      const w = wire('t:impact');
+      const p = pointOn(w, 0.5);
+      fire('pointerdown', p.x, p.y, w);
+      fire('pointermove', p.x + 40, p.y + 90, window);
+      fire('pointerup', 820, 980, window);   // 甩到画布空白处
+      log.push('拖 t:impact 甩到空处 → 应断开');
+    } else if (QA_MODE === 'elrope') {
+      const w = wire('e:fire');
+      const p = pointOn(w, 0.5);
+      const c = card('glitch').getBoundingClientRect();
+      fire('pointerdown', p.x, p.y, w);
+      fire('pointermove', (p.x + c.left + 80) / 2, (p.y + c.top + 30) / 2, window);
+      fire('pointermove', c.left + 80, c.top + 30, window);
+      fire('pointerup', c.left + 80, c.top + 30, window);
+      log.push('拖 e:fire → glitch 卡 → 应注入并把 glitch 推到链首');
+    } else {
+      const w = wire('t:flare');
+      const p = pointOn(w, 0.5);
+      const c = card('afterimage').getBoundingClientRect();
+      fire('pointerdown', p.x, p.y, w);
+      fire('pointermove', (p.x + c.left + 60) / 2, (p.y + c.top + 20) / 2, window);
+      fire('pointermove', c.left + 60, c.top + 20, window);
+      fire('pointerup', c.left + 60, c.top + 20, window);
+      log.push('拖 t:flare → afterimage 卡 → 应插到最前');
+    }
+
+    const toast = document.getElementById('toast').textContent || '（无）';
+    setTimeout(() => {
+      out.textContent = `QA ${QA_MODE}\n${log.join('\n')}\n链: ${chainNow()}\n提示: ${toast}`
+        + `\ndrop=${JSON.stringify(window.__lastDrop || null)}`;
+    }, 500);
+  }, 1400);
+}
+</script>
+</body>
+</html>

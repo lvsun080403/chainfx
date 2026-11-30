@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>自测 · 导出编码器</title>
+<style>
+  body{background:#05070c;color:#c8d8ee;font:13px/1.7 ui-monospace,Consolas,monospace;padding:28px}
+  h1{font-size:15px;color:#7fe3ff;letter-spacing:.08em}
+  pre{white-space:pre-wrap;border:1px solid #1b2a40;border-radius:10px;padding:16px;background:#080d16}
+  .ok{color:#5ee6a8}.bad{color:#ff6b6b}
+</style>
+</head>
+<body>
+<h1>EXPORT ENCODER SELF-TEST</h1>
+<pre id="out">running…</pre>
+<script type="module">
+import { encodeGIF } from './src/gif.js';
+import { encodeWAV } from './src/wav.js';
+
+const lines = [];
+const push = (ok, msg) => lines.push(`<span class="${ok ? 'ok' : 'bad'}">${ok ? 'PASS' : 'FAIL'}</span>  ${msg}`);
+
+try {
+  // ---- 构造 12 帧测试图（128×128） ----
+  const W = 128, H = 128, N = 12, frames = [];
+  for (let f = 0; f < N; f++) {
+    const img = new ImageData(W, H);
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const o = (y * W + x) * 4;
+        const d = Math.hypot(x - 64, y - 64);
+        const on = (x + y + f * 9) % 26 < 13 && d < 44 + f;
+        img.data[o] = on ? 90 + f * 8 : 6;
+        img.data[o + 1] = on ? 200 : 10;
+        img.data[o + 2] = on ? 255 : 18;
+        img.data[o + 3] = 255;
+      }
+    }
+    frames.push(img);
+  }
+
+  const t0 = performance.now();
+  const gif = encodeGIF(frames, W, H, 80);
+  const gifMs = performance.now() - t0;
+  const g = new Uint8Array(await gif.arrayBuffer());
+  const head = String.fromCharCode(...g.slice(0, 6));
+  const tail = g[g.length - 1];
+  const sw = g[6] | (g[7] << 8), sh = g[8] | (g[9] << 8);
+  const netscape = new TextDecoder('latin1').decode(g.slice(0, 800)).includes('NETSCAPE2.0');
+  push(head === 'GIF89a', `GIF 头 = "${head}"`);
+  push(sw === W && sh === H, `GIF 逻辑屏 ${sw}×${sh}（期望 ${W}×${H}）`);
+  push(netscape, 'GIF 含 NETSCAPE2.0 无限循环扩展');
+  push(tail === 0x3b, `GIF 结束符 = 0x${tail.toString(16)}（期望 0x3b）`);
+  push(g.length > 2000, `GIF 体积 ${g.length} B · 编码耗时 ${gifMs.toFixed(1)}ms`);
+
+  // ---- WAV ----
+  const sr = 44100, len = sr;
+  const L = new Float32Array(len), R = new Float32Array(len);
+  for (let i = 0; i < len; i++) {
+    L[i] = Math.sin(2 * Math.PI * 220 * i / sr) * 0.6;
+    R[i] = Math.sin(2 * Math.PI * 330 * i / sr) * 0.4;
+  }
+  const wav = encodeWAV(L, R, sr);
+  const w = new Uint8Array(await wav.arrayBuffer());
+  const riff = String.fromCharCode(...w.slice(0, 4));
+  const wave = String.fromCharCode(...w.slice(8, 12));
+  const bits = w[34] | (w[35] << 8);
+  const ch = w[22] | (w[23] << 8);
+  const dataLen = w[40] | (w[41] << 8) | (w[42] << 16) | (w[43] << 24);
+  push(riff === 'RIFF' && wave === 'WAVE', `WAV 头 = "${riff}/${wave}"`);
+  push(ch === 2 && bits === 16, `WAV ${ch}ch · ${bits}bit`);
+  push(dataLen === len * 4, `WAV data 段 ${dataLen} B（期望 ${len * 4}，16bit 立体声）`);
+  push(w.length === 44 + len * 4, `WAV 总长 ${w.length} B`);
+
+  // ---- DSP 烘焙：OfflineAudioContext 五支路并行 ----
+  const { AudioEngine } = await import('./src/audio.js');
+  const { synthDry } = await import('./src/synth.js');
+  const { forgeBody, TRAITS, ELEMENTS } = await import('./src/preset.js');
+  const body = forgeBody('次元斩击');
+  const dry = synthDry(body);
+  const eng = new AudioEngine();
+  eng.setBody(body, dry);
+  const t1 = performance.now();
+  const res = await Promise.race([
+    eng.bake(TRAITS, ELEMENTS[0]),
+    new Promise((_, rej) => setTimeout(() => rej(new Error('bake timeout 4000ms')), 4000)),
+  ]);
+  const dt = performance.now() - t1;
+  let peak = 0;
+  for (let i = 0; i < eng.wet.L.length; i++) {
+    peak = Math.max(peak, Math.abs(eng.wet.L[i]), Math.abs(eng.wet.R[i]));
+  }
+  push(!!res && res.total > 0, `DSP 烘焙 ${TRAITS.length} 特性 + 元素 · ${dt.toFixed(1)}ms · 缓存 ${res.hits}/${res.total}`);
+  push(peak > 0.01 && peak <= 1.001, `湿声峰值 ${peak.toFixed(3)}（tanh 软限幅后 ≤1）`);
+  push(eng.wet.L.length === dry.length, `湿声长度 ${eng.wet.L.length} === 干声 ${dry.length}（干声只读、并行叠加）`);
+
+  // 二次烘焙：应全部命中缓存（"特性不重算"）
+  const t2 = performance.now();
+  const again = await eng.bake(TRAITS, ELEMENTS[0]);
+  const dt2 = performance.now() - t2;
+  push(again.hits === again.total, `二次烘焙全命中 ${again.hits}/${again.total} · ${dt2.toFixed(1)}ms（首烘 ${dt.toFixed(1)}ms）`);
+
+  // 追加第 5 个特性：只应新增 1 次烘焙
+  const extra = { id: 'probe', name: '探针', en: 'Probe', color: '#fff', dsp: { granular_bitcrush: true, sliceMs: 12, downsample: 4, bits: 6 } };
+  const r3 = await eng.bake([...TRAITS, extra], ELEMENTS[0]);
+  push(r3.hits === r3.total - 1, `追加 1 个特性只烘焙 1 条支路 · 命中 ${r3.hits}/${r3.total}`);
+
+  lines.push('');
+  lines.push(`<span class="ok">ALL CHECKS DONE</span>  frames=${N} size=${W}×${H}`);
+} catch (err) {
+  lines.push(`<span class="bad">EXCEPTION</span> ${err && err.stack || err}`);
+}
+document.getElementById('out').innerHTML = lines.join('\n');
+document.title = lines.some(l => l.includes('FAIL')) ? 'FAIL' : 'OK';
+</script>
+</body>
+</html>
