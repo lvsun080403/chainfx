@@ -12,7 +12,7 @@
 <img alt="license" src="https://img.shields.io/badge/license-MIT-2ea44f?style=flat-square">
 </p>
 
-![工作台：火元素 → 残影拖尾 → 次元斩击](docs/images/console.jpg)
+![工作台：虚空元素 → 残影拖尾 → 次元斩击，右下角 3ms / 4 特性 / cache 5-5 命中](docs/images/console.jpg)
 
 ---
 
